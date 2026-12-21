@@ -12,13 +12,15 @@ The modules were extracted from `nixdesktop`, where they lived as `modules/monit
 ## Flake inputs and family position
 
 The only flake input is `nixpkgs` (`nixos-unstable`). No sibling `nix*` repository is a flake
-input, and no sibling repository takes `nixdisplay` as a flake input.
+input of this repository, and this repository reads no sibling. Consumers do take `nixdisplay`
+as a flake input and compose its modules — the fleet flake does so — with no version pin named
+here (pins live in the consumer's lock, not here).
 
 The source comments in `flake.nix` and the module headers name [nixscroll][nixscroll],
 [nixniri][nixniri] and [nixdesktop][nixdesktop] as the sibling repositories that read these tables
-across a repository boundary. They do so defensively through `lib.probeFact`, without declaring a
-flake input on this repository; `nixdesktop` uses `nixdisplay.layouts` to validate that a session's
-`layout` pointer names a declared layout.
+across a repository boundary. Where they read without composing this repo's modules, they do so
+defensively through `lib.probeFact`; `nixdesktop` uses `nixdisplay.layouts` to validate that a
+session's `layout` pointer names a declared layout.
 
 The tables this repository publishes are its own, so the modules here read each other with a
 plain defensive `config.nixdisplay.<table> or {}`; `lib.probeFact` is used only by the sibling

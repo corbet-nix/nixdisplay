@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>nixdisplay &mdash; Monitor registry, output layouts and hotplug profiles, as Nix modules</title>
-  <meta name="description" content="nixdisplay is a set of Nix modules for a declarative Wayland desktop's displays: a fleet-wide monitor identity registry, per-host output geometry with build-time overlap checks, and kanshi profiles that switch the arrangement by what is plugged in. Extracted out of nixdesktop; its only flake input is nixpkgs. Pre-alpha, real code moving to a new address.">
+  <meta name="description" content="nixdisplay is a set of Nix modules for a declarative Wayland desktop's displays: a fleet-wide monitor identity registry, per-host output geometry with build-time overlap checks, roles, and kanshi profiles that switch the arrangement by what is plugged in. Its only flake input is nixpkgs. The modules are composed by the fleet flake and covered by four evaluation checks.">
 
   <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 
   <meta property="og:title" content="nixdisplay">
-  <meta property="og:description" content="Monitor registry, output layouts and hotplug-reactive kanshi profiles for a declarative Wayland desktop. Extracted out of nixdesktop; reads nothing from its siblings.">
+  <meta property="og:description" content="Monitor registry, output layouts, roles and hotplug-reactive kanshi profiles for a declarative Wayland desktop. Its only flake input is nixpkgs; consumers take it as an input and compose its modules.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://nixdisplay.corbet.ch">
 
@@ -77,43 +77,47 @@
 
 <section id="status" class="how-it-works">
   <div class="container">
-    <h2>Status: pre-alpha, real code moving to a new address</h2>
+    <h2>Status: landed, composed by the fleet flake</h2>
     <div class="steps">
       <div class="step">
         <div class="step-num">&check;</div>
-        <h3>Not new code &mdash; a new home for existing code</h3>
+        <h3>Three registries and the kanshi module, extracted</h3>
         <p>
-          Every option here is the same module that has been the estate's
-          monitor registry, output layouts, and dynamic-output daemon as
-          <code>nixdesktop</code>'s own <code>modules/monitors.nix</code>,
-          <code>modules/layouts.nix</code> and <code>home/kanshi.nix</code>.
-          It's moving out of <code>nixdesktop</code>, not being written
-          from a blank file.
+          The three option modules &mdash; <code>monitors</code>,
+          <code>layouts</code> and <code>roles</code> &mdash; and the kanshi
+          home-manager module are published here. They were extracted from
+          <code>nixdesktop</code>, where they lived as
+          <code>modules/monitors.nix</code>, <code>modules/layouts.nix</code>
+          and <code>home/kanshi.nix</code>; this repository is their home.
         </p>
       </div>
       <div class="step">
         <div class="step-num">&check;</div>
-        <h3>Green flake check, on the parts a flake check can reach</h3>
+        <h3>Green flake check, with four evaluation checks</h3>
         <p>
-          <code>nix flake check</code> evaluates the two registries against
-          fixtures and asserts every fired message: the identity string
-          both compositors match on, and the logical rectangle an output
-          occupies once its scale and transform are applied. The kanshi
-          home-manager module is hand-verified &mdash; <code>flake
-          check</code> never evaluates <code>homeManagerModules</code> at
-          all.
+          <code>nix flake check</code> builds four checks:
+          <code>monitor-identity</code>, <code>layout-geometry</code>,
+          <code>dynamic-outputs</code> and <code>roles</code>. They evaluate
+          the registries against fixtures and assert every fired message:
+          the identity string both compositors match on, and the logical
+          rectangle an output occupies once its scale and transform are
+          applied. Because <code>nix flake check</code> never evaluates
+          <code>homeManagerModules</code> itself, <code>dynamic-outputs</code>
+          evaluates the kanshi module against a minimal home-manager stub.
         </p>
       </div>
       <div class="step">
-        <div class="step-num">!</div>
-        <h3>The consumers aren't cut over yet</h3>
+        <div class="step-num">&check;</div>
+        <h3>Composed by the fleet flake</h3>
         <p>
-          <code>nixdesktop</code>, <code>nixscroll</code> and the private
-          host configs still reference the old <code>nixdesktop.*</code>
-          namespace. Renaming their reads to <code>nixdisplay.*</code>, and
-          enabling <code>dynamicOutputs</code> on the hosts that want it,
-          is separate, deploy-gated work this page's existence doesn't
-          imply is finished.
+          The fleet flake declares <code>nixdisplay</code> as an input and
+          composes its <code>nixosModules</code> and
+          <code>systemManagerModules</code> (<code>monitors</code> and
+          <code>layouts</code>) and its <code>homeManagerModules.kanshi</code>,
+          declaring the monitor and layout values itself. The compositor
+          repositories read the tables defensively. Enabling
+          <code>dynamicOutputs</code> on a host remains per-host,
+          deploy-gated work.
         </p>
       </div>
     </div>
@@ -154,7 +158,9 @@
           cover</em> of the connected heads, so "laptop panel off while
           docked" &mdash; a statement about the <em>set</em> of outputs,
           which no compositor config can make &mdash; becomes just another
-          profile.
+          profile. A layout using a raw <code>modeline</code> cannot be a
+          kanshi profile (kanshi selects compositor-advertised modes only)
+          and is refused at evaluation.
         </p>
       </div>
       <div class="feature">
@@ -184,9 +190,10 @@
         <p>
           Its only flake input is <code>nixpkgs</code>. It owns the tables
           it reads, so unlike the compositor repos it needs no
-          <code>lib.probeFact</code> mechanism at all. The repos that read
-          <em>it</em> (nixscroll, niri, nixdesktop's session validator) do
-          so defensively, without taking a flake input on it.
+          <code>lib.probeFact</code> mechanism at all; <code>lib.probeFact</code>
+          is for cross-repo reads. Consumers do take <code>nixdisplay</code>
+          as a flake input &mdash; the fleet flake does, and composes its
+          modules &mdash; while this repo reads no sibling.
         </p>
       </div>
     </div>
@@ -247,7 +254,9 @@ nixdisplay.layouts.desk = {
           Translates a named <code>nixdisplay.layout</code> into that
           compositor's own <code>output</code> blocks, resolving identity
           matches against <code>nixdisplay.monitors</code> &mdash;
-          defensively, with no flake input on this repo.
+          defensively. This repo takes no sibling input (its only input is
+          <code>nixpkgs</code>); consumers like the fleet flake take this
+          repo as an input and compose its modules.
         </p>
       </div>
       <div class="arch-detail">
@@ -268,29 +277,11 @@ nixdisplay.layouts.desk = {
     <h2>Roadmap (planned, not yet built)</h2>
     <div class="arch-details">
       <div class="arch-detail">
-        <h3>Cut the consumers over</h3>
-        <p>
-          Point <code>nixdesktop</code>'s session validator,
-          <code>nixscroll</code>'s translator, and the private host configs
-          at <code>nixdisplay.*</code>, and delete nixdesktop's own copies
-          of these three modules.
-        </p>
-      </div>
-      <div class="arch-detail">
         <h3>Enable dynamic profiles on the hosts that want them</h3>
         <p>
           The layouts for "laptop only", "external 4K", and
           "external 4K + pivot" already exist; turning
           <code>dynamicOutputs</code> on is a per-host, deploy-gated step.
-        </p>
-      </div>
-      <div class="arch-detail">
-        <h3>A home-manager module check</h3>
-        <p>
-          The kanshi config generation and its user-service wiring are
-          hand-verified today; a check that evaluates the module against a
-          minimal home-manager stub would close the gap
-          <code>flake check</code> leaves.
         </p>
       </div>
     </div>
@@ -306,7 +297,7 @@ nixdisplay.layouts.desk = {
       <a href="https://github.com/corbet-nix/nixdisplay-corbet-ch/issues">Issues</a>
     </div>
     <p>
-      <a href="https://github.com/corbet-nix/nixdisplay-corbet-ch/blob/main/LICENSE">MIT</a> &middot;
+      <a href="https://github.com/corbet-nix/nixdisplay-corbet-ch/blob/main/LICENSE-MIT">MIT</a> &middot; <a href="https://github.com/corbet-nix/nixdisplay-corbet-ch/blob/main/LICENSE-APACHE">Apache-2.0</a> &middot;
       <a href="https://github.com/julian-corbet">Julian Corbet</a> &middot;
       Built on <a href="https://sr.ht/~emersion/kanshi/">kanshi</a>
     </p>
