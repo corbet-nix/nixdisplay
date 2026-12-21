@@ -17,6 +17,7 @@ let
   support = import ./support.nix { inherit pkgs lib; };
   inherit (support)
     evalWith
+    evalThrows
     firedMessages
     matching
     countMatching
@@ -235,6 +236,29 @@ let
     "both tables compose without an evaluation cycle" = lib.isList (
       firedMessages identifiableByIdentity
     );
+
+    # ── readOnly GUARDS ─────────────────────────────────────────────────────────────────────
+    # `identifier` and `identifiable` are declared `readOnly` and defined as config, so a consumer
+    # who sets either one gets an evaluation failure rather than silently overriding a derived
+    # fact. Had they been option `default`s, the consumer's single definition would simply have
+    # replaced them — `readOnly` counts definitions, and one is allowed.
+    "setting identifier on a monitor throws" = evalThrows [
+      ../modules/monitors.nix
+      {
+        nixdisplay.monitors.a = exmon // {
+          identifier = "Example Corp EX-MON-1 SN0000001";
+        };
+      }
+    ];
+
+    "setting identifiable on a monitor throws" = evalThrows [
+      ../modules/monitors.nix
+      {
+        nixdisplay.monitors.a = exmon // {
+          identifiable = false;
+        };
+      }
+    ];
   };
 
 in

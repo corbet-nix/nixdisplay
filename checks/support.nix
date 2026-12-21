@@ -55,6 +55,44 @@ rec {
   # can.
   evalThrows = modules: !(builtins.tryEval (builtins.deepSeq (evalWith modules) true)).success;
 
+  # The home-manager counterpart of `hostStub`: just enough of a home configuration for
+  # `home/kanshi.nix` to evaluate against — somewhere for assertions to land, the one generated
+  # config file, and the one user service. `nix flake check` never evaluates
+  # `homeManagerModules`, so without this stub the kanshi module would ship with no evaluation
+  # check at all.
+  homeStub = { lib, ... }: {
+    options = {
+      assertions = lib.mkOption {
+        type = lib.types.listOf lib.types.anything;
+        default = [ ];
+      };
+      warnings = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+      };
+      xdg.configFile = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options.text = lib.mkOption {
+              type = lib.types.str;
+              default = "";
+            };
+          }
+        );
+        default = { };
+      };
+      systemd.user.services = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+      };
+    };
+  };
+
+  evalHomeWith = modules: (lib.evalModules { modules = [ homeStub ] ++ modules; }).config;
+
+  evalHomeThrows =
+    modules: !(builtins.tryEval (builtins.deepSeq (evalHomeWith modules) true)).success;
+
   # ── The marker derivation, and why it is `pkgs.emptyFile` ───────────────────────────────────
   #
   # These checks decide everything at EVALUATION time; the derivation exists only because

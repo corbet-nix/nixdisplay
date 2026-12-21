@@ -31,8 +31,8 @@ repositories reading across a repository boundary.
 | `nixosModules` | `monitors`, `layouts`, `roles`, `default` | the option modules below |
 | `systemManagerModules` | `monitors`, `layouts`, `roles`, `default` | the same option modules |
 | `homeManagerModules` | `kanshi`, `default` | `home/kanshi.nix` |
-| `checks` | `monitor-identity`, `layout-geometry` | evaluation checks, for `x86_64-linux` and `aarch64-linux` |
-| `formatter` | — | `nixfmt-rfc-style` for `x86_64-linux` and `aarch64-linux` |
+| `checks` | `monitor-identity`, `layout-geometry`, `dynamic-outputs`, `roles` | evaluation checks, for `x86_64-linux` and `aarch64-linux` |
+| `formatter` | — | `nixfmt` for `x86_64-linux` and `aarch64-linux` |
 
 `nixosModules.default` and `systemManagerModules.default` import `monitors.nix`, `layouts.nix`
 and `roles.nix` together. `homeManagerModules.default` is `home/kanshi.nix`. There are no
@@ -219,22 +219,27 @@ profiles:
 
 ## Checks and tests
 
-The flake defines two evaluation checks for every declared system (`x86_64-linux`,
+The flake defines four evaluation checks for every declared system (`x86_64-linux`,
 `aarch64-linux`):
 
 | Check | What it verifies |
 |---|---|
-| `checks.<system>.monitor-identity` | The derived identity string (`make`, `model`, `serial` joined by single spaces, `Unknown` for a missing field), the `identifiable` derivation including the `0x` + eight-hex-digit case, the duplicate-identity assertion across monitors and aliases, and the layout cross-check that rejects an unidentifiable monitor addressed by identity. |
+| `checks.<system>.monitor-identity` | The derived identity string (`make`, `model`, `serial` joined by single spaces, `Unknown` for a missing field), the `identifiable` derivation including the `0x` + eight-hex-digit case, the duplicate-identity assertion across monitors and aliases, the layout cross-check that rejects an unidentifiable monitor addressed by identity, and rejection of consumer overrides of the read-only `identifier` / `identifiable` definitions. |
 | `checks.<system>.layout-geometry` | The logical rectangle after scale and transform, the strict overlap test, the all-or-nothing positioning rule, selector and matcher agreement, unknown slugs, `nativeMode` fallback, modeline geometry, and type-level rejection of a non-positive scale or an unknown transform. |
+| `checks.<system>.dynamic-outputs` | The kanshi module: silent when disabled, the empty-profiles and aliased-monitor assertions, the rendered `kanshi/config` text (identity criteria, `Hz` normalisation, comma position, scale, verbatim transform, standalone `disable` lines, profile order, the `...output *` absorb line), the `systemd.user.services.kanshi` wiring, and fail-closed throws for an undeclared layout name or monitor slug. |
+| `checks.<system>.roles` | The roles table: `kioskOutputs` defaults to `[ ]` with no fired assertions or warnings, explicit connector names are preserved verbatim, non-string entries are rejected by the option type, and the `nixosModules.default` / `systemManagerModules.default` bundles compose `monitors`, `layouts` and `roles` together cleanly. |
 
-Both checks evaluate the real modules through `lib.evalModules` with a two-option host stub
-(`assertions`, `warnings`) defined in `checks/support.nix`. Each check is a derivation: it
+The first two checks evaluate the real modules through `lib.evalModules` with a two-option host
+stub (`assertions`, `warnings`) defined in `checks/support.nix`; `dynamic-outputs` uses the same
+file's `homeStub` (assertions, warnings, `xdg.configFile` and `systemd.user.services`) to evaluate
+`home/kanshi.nix` together with the monitors and layouts modules. Each check is a derivation: it
 evaluates to `pkgs.emptyFile` when every case passes and throws with the failed case names
 otherwise. A failed check therefore produces no store path.
 
 `nix flake check` validates that the `*Modules` outputs are modules and builds the `checks.*`
 derivations; it does not evaluate the option modules itself, and it does not evaluate
-`homeManagerModules`. The kanshi module is not covered by a check.
+`homeManagerModules`. The kanshi module is evaluated by `checks.<system>.dynamic-outputs` against
+`checks/support.nix`'s `homeStub`, together with `modules/monitors.nix` and `modules/layouts.nix`.
 
 Continuous integration is described by `.ci/ccid.toml` and run by `.ci/run-cached.sh`:
 
@@ -250,7 +255,7 @@ Continuous integration is described by `.ci/ccid.toml` and run by `.ci/run-cache
 ## Status
 
 The repository provides the three option modules and the kanshi home-manager module described
-above, with the two evaluation checks. There are no compatibility aliases for the previous
+above, with the four evaluation checks. There are no compatibility aliases for the previous
 `nixdesktop.{monitors,layouts,dynamicOutputs}` namespace; a consumer migrating from the copy in
 `nixdesktop` renames every reference to `nixdisplay.*`.
 

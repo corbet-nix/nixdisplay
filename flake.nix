@@ -74,11 +74,12 @@
       homeManagerModules.default = ./home/kanshi.nix;
 
       # ── CHECKS ────────────────────────────────────────────────────────────────────────────
-      # `nix flake check` only type-checks that `*Modules` ARE modules; it never evaluates them. Both
-      # tables are nothing but assertions over derived arithmetic — identity strings, the logical
-      # rectangle an output occupies once scale and transform are applied, the overlap test on top —
-      # which is precisely the code that ships broken while `flake check` stays green. These evaluate
-      # the real modules against fixtures and assert every fired message. See each check's own header
+      # `nix flake check` only type-checks that `*Modules` ARE modules; it never evaluates them. All
+      # four tables are nothing but assertions over derived values — identity strings, the logical
+      # rectangle an output occupies once scale and transform are applied, the overlap test on top,
+      # the rendered kanshi profile text and its user service, and the roles default bundle — which
+      # is precisely the code that ships broken while `flake check` stays green. These evaluate the
+      # real modules against fixtures and assert every fired message. See each check's own header
       # for the silent runtime failure (a matcher that matches nothing; niri auto-placing a
       # wrongly-"overlapping" output and logging one warn line) it exists to make loud.
       checks = forAllSystems (
@@ -89,9 +90,15 @@
         {
           monitor-identity = import ./checks/monitor-identity.nix { inherit pkgs; };
           layout-geometry = import ./checks/layout-geometry.nix { inherit pkgs; };
+          dynamic-outputs = import ./checks/dynamic-outputs.nix { inherit pkgs; };
+          roles = import ./checks/roles.nix {
+            inherit pkgs;
+            defaultNixosModule = self.nixosModules.default;
+            defaultSystemManagerModule = self.systemManagerModules.default;
+          };
         }
       );
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
     };
 }
