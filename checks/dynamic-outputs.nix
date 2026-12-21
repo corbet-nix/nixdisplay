@@ -280,6 +280,85 @@ let
         tolerateUnknownOutputs = true;
       };
 
+  # ── MODELINE FIXTURES ────────────────────────────────────────────────────────────────────────
+  # The neutral 1080p60 modeline with positive sync polarity, shaped as in layout-geometry.
+  exModeline = "148.50 1920 2008 2052 2200 1080 1084 1089 1125 +hsync +vsync";
+
+  modelinedLayout = {
+    description = "A panel reachable only by a custom modeline.";
+    outputs = [
+      {
+        connector = "DP-1";
+        match = "connector";
+        modeline = exModeline;
+      }
+    ];
+  };
+
+  # An enabled modelined output in a profile layout: kanshi has no `modeline` directive, so this
+  # must be refused at evaluation rather than rendered without it.
+  modelinedProfileCfg = withHome { exmon1 = exmon; } { modelinedDesk = modelinedLayout; } {
+    enable = true;
+    profiles = [ "modelinedDesk" ];
+  };
+
+  # The same modelined layout declared but NOT named in `profiles`: the compositor translators
+  # still use its modeline, and kanshi never sees it, so nothing may fire.
+  modelinedUnprofiledCfg =
+    withHome { exmon1 = exmon; }
+      {
+        desk = {
+          description = "One plain panel.";
+          outputs = [
+            {
+              connector = "DP-9";
+              match = "connector";
+              mode = "1920x1080@60";
+              position = {
+                x = 0;
+                y = 0;
+              };
+            }
+          ];
+        };
+        modelinedDesk = modelinedLayout;
+      }
+      {
+        enable = true;
+        profiles = [ "desk" ];
+      };
+
+  # A DISABLED modelined output in a profile layout: `renderOutput` short-circuits it to a bare
+  # `disable` line where the modeline is never consulted, so the kanshi.nix decision is that this
+  # does NOT fire. This fixture pins that exemption and the bare disable rendering.
+  modelinedDisabledCfg =
+    withHome { exmon1 = exmon; }
+      {
+        dockedOff = {
+          description = "Docked, custom-mode panel off.";
+          outputs = [
+            {
+              monitor = "exmon1";
+              mode = "1920x1080@60";
+              position = {
+                x = 0;
+                y = 0;
+              };
+            }
+            {
+              connector = "DP-2";
+              match = "connector";
+              enable = false;
+              modeline = exModeline;
+            }
+          ];
+        };
+      }
+      {
+        enable = true;
+        profiles = [ "dockedOff" ];
+      };
+
   svc = renderedCfg.systemd.user.services.kanshi;
 
   idxOf =
@@ -318,6 +397,27 @@ let
 
     "a connector-matched output referencing no aliased monitor does not trip the aliases assertion" =
       countMatching "declares `aliases`" (firedMessages aliasedByConnectorCfg) == 0;
+
+    # ── MODELINE ASSERTION ───────────────────────────────────────────────────────────────────
+    "an enabled modelined output in a profile layout fires the modeline assertion exactly once" =
+      countMatching "modeline" (firedMessages modelinedProfileCfg) == 1;
+
+    "the modeline assertion names the offending layout and the kanshi remedy" =
+      let
+        m = lib.head (firedMessages modelinedProfileCfg);
+      in
+      lib.hasInfix "modelinedDesk" m && lib.hasInfix "kanshi" m;
+
+    "a modelined layout not named in profiles fires no modeline assertion" =
+      countMatching "modeline" (firedMessages modelinedUnprofiledCfg) == 0;
+
+    "a disabled modelined output in a profile layout fires no modeline assertion" =
+      countMatching "modeline" (firedMessages modelinedDisabledCfg) == 0;
+
+    "a disabled modelined output renders a standalone disable line with no modeline token" =
+      lib.hasInfix ''output "DP-2" disable'' (textOf modelinedDisabledCfg)
+      && !lib.hasInfix "modeline" (textOf modelinedDisabledCfg)
+      && !lib.hasInfix "148.50" (textOf modelinedDisabledCfg);
 
     # ── RENDERED CONFIG TEXT ───────────────────────────────────────────────────────────────
     # Identity-matched: the monitor's derived identifier, mode normalised to `...Hz`,

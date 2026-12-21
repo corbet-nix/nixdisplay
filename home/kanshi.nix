@@ -110,6 +110,15 @@ let
       in
       if rate == null then wh else "${wh}@${rate}Hz";
 
+  # ⚠ NO MODELINE HERE -- BECAUSE kanshi HAS NO `modeline` DIRECTIVE AT ALL. kanshi(5) defines
+  # only `mode <width>x<height>[@<refresh>Hz]`: kanshi can only SELECT a mode the compositor
+  # already advertises, never CREATE one. The compositor translators emit a layout's `modeline`
+  # (sway/scroll `output ... modeline ...`), but there is no kanshi token to emit it with -- so
+  # a modelined output in a profile layout is refused at evaluation (see the assertion below)
+  # rather than silently dropped from the rendered config. The remedy is to define the modeline
+  # in the compositor first and then select the resulting advertised mode here, or to leave
+  # that layout out of `profiles`.
+  #
   # ⚠ NO TRANSFORM INVERSION HERE, unlike the sway/scroll translator. sway's config parser calls
   # `invert_rotation_direction()` on every parse, so nixscroll has to emit 270 where the neutral
   # vocabulary says 90. kanshi does no interpretation whatsoever: `config.c:91-112` maps the token
@@ -161,6 +170,20 @@ let
       n: map (o: o.monitor) (lib.filter (o: o.match != "connector") (layouts.${n}.outputs or [ ]))
     ) cfg.profiles
   );
+
+  # Enabled outputs in profile layouts that carry a `modeline`, for the modeline assertion below.
+  # Grouped by layout so the message can name each offending layout and output. A DISABLED
+  # modelined output deliberately does not appear: `renderOutput` short-circuits it to a bare
+  # `disable` line where the modeline is never consulted, so nothing is silently lost there.
+  modelinedProfileOutputs = lib.concatMap (
+    n:
+    map (o: {
+      layout = n;
+      inherit (o) monitor connector;
+    }) (lib.filter (o: o.enable && o.modeline != null) (layouts.${n}.outputs or [ ]))
+  ) cfg.profiles;
+
+  hasModelinedProfileOutput = modelinedProfileOutputs != [ ];
 in
 {
   options.nixdisplay.dynamicOutputs = {
@@ -192,6 +215,12 @@ in
         A layout named here should account for EVERY output the host can have connected in that
         situation -- including ones it wants switched off, which must still be listed (with
         `enable = false`) or the profile cannot match at all.
+
+        An ENABLED output carrying a `modeline` fails evaluation: kanshi has no `modeline`
+        directive and can only select modes the compositor already advertises. Define the
+        modeline in the compositor, then select the resulting mode here, or remove that layout
+        from `profiles`. A disabled modelined output is exempt -- it renders a bare `disable`
+        line where the modeline is never consulted.
       '';
     };
 
@@ -227,6 +256,28 @@ in
           (kanshi matches identity with fnmatch, so "Foocorp ASDF *" is legal), or declare a
           separate layout per alias. Monitors with aliases: ${
             lib.concatStringsSep ", " (lib.filter (m: (monitors.${m}.aliases or [ ]) != [ ]) referencedMonitors)
+          }.
+        '';
+      }
+      {
+        assertion = !hasModelinedProfileOutput;
+        message = ''
+          nixdisplay.dynamicOutputs: a profile layout names an enabled output with a `modeline`,
+          which kanshi cannot express. kanshi has no `modeline` directive and can only select
+          modes the compositor already advertises, so emitting this profile would silently drop
+          the modeline that makes the mode reachable. Define the modeline in the compositor
+          (e.g. sway/scroll `output ... modeline ...`), then select the resulting advertised
+          mode here, or remove that layout from `profiles`. A disabled modelined output is
+          exempt -- it renders a bare `disable` line where the modeline is never consulted.
+          Offending layouts and outputs: ${
+            lib.concatStringsSep "; " (
+              map (
+                e:
+                "layout \"${e.layout}\" output ${
+                  if e.monitor != null then ''monitor "${e.monitor}"'' else ''connector "${e.connector}"''
+                }"
+              ) modelinedProfileOutputs
+            )
           }.
         '';
       }

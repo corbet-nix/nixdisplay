@@ -111,7 +111,7 @@ be addressed by connector instead.
 | `nixdisplay.layouts.<name>.outputs.*.match` | `"identity"` or `"connector"` | `"identity"` | Which matcher the compositor should emit for this output. |
 | `nixdisplay.layouts.<name>.outputs.*.enable` | boolean | `true` | Whether the output is on; `false` renders it off. |
 | `nixdisplay.layouts.<name>.outputs.*.mode` | null or string | `null` | `WIDTHxHEIGHT@REFRESH`, or `null` to use the panel's preferred mode. |
-| `nixdisplay.layouts.<name>.outputs.*.modeline` | null or string | `null` | A raw modeline including sync-polarity flags. |
+| `nixdisplay.layouts.<name>.outputs.*.modeline` | null or string | `null` | A raw modeline including sync-polarity flags. kanshi profiles refuse it — see the `dynamicOutputs` assertions below. |
 | `nixdisplay.layouts.<name>.outputs.*.scale` | null or positive number | `null` | Logical-pixel scale factor. |
 | `nixdisplay.layouts.<name>.outputs.*.position` | null or submodule | `null` | Top-left corner in logical pixels. |
 | `nixdisplay.layouts.<name>.outputs.*.position.x` | integer | required within `position` | Logical-pixel X of the top-left corner. |
@@ -159,6 +159,10 @@ Assertions when enabled:
 - `profiles` must be non-empty.
 - A profile may not address by identity a monitor that declares `aliases`; kanshi requires every
   listed output to be connected, so naming both an identifier and an alias can never match.
+- A profile layout may not contain an enabled output with a `modeline`; kanshi has no `modeline`
+  directive and can only select modes the compositor already advertises. Define the modeline in
+  the compositor, then select the resulting mode here, or remove the layout from `profiles`. A
+  disabled modelined output is exempt — it renders a bare `disable` line.
 
 kanshi selects a profile only when the connected outputs are exactly the set the profile names,
 unless `tolerateUnknownOutputs` absorbs the unlisted ones. A host that enables `dynamicOutputs`
@@ -226,7 +230,7 @@ The flake defines four evaluation checks for every declared system (`x86_64-linu
 |---|---|
 | `checks.<system>.monitor-identity` | The derived identity string (`make`, `model`, `serial` joined by single spaces, `Unknown` for a missing field), the `identifiable` derivation including the `0x` + eight-hex-digit case, the duplicate-identity assertion across monitors and aliases, the layout cross-check that rejects an unidentifiable monitor addressed by identity, and rejection of consumer overrides of the read-only `identifier` / `identifiable` definitions. |
 | `checks.<system>.layout-geometry` | The logical rectangle after scale and transform, the strict overlap test, the all-or-nothing positioning rule, selector and matcher agreement, unknown slugs, `nativeMode` fallback, modeline geometry, and type-level rejection of a non-positive scale or an unknown transform. |
-| `checks.<system>.dynamic-outputs` | The kanshi module: silent when disabled, the empty-profiles and aliased-monitor assertions, the rendered `kanshi/config` text (identity criteria, `Hz` normalisation, comma position, scale, verbatim transform, standalone `disable` lines, profile order, the `...output *` absorb line), the `systemd.user.services.kanshi` wiring, and fail-closed throws for an undeclared layout name or monitor slug. |
+| `checks.<system>.dynamic-outputs` | The kanshi module: silent when disabled, the empty-profiles, aliased-monitor and modeline assertions, the rendered `kanshi/config` text (identity criteria, `Hz` normalisation, comma position, scale, verbatim transform, standalone `disable` lines, profile order, the `...output *` absorb line), the `systemd.user.services.kanshi` wiring, and fail-closed throws for an undeclared layout name or monitor slug. |
 | `checks.<system>.roles` | The roles table: `kioskOutputs` defaults to `[ ]` with no fired assertions or warnings, explicit connector names are preserved verbatim, non-string entries are rejected by the option type, and the `nixosModules.default` / `systemManagerModules.default` bundles compose `monitors`, `layouts` and `roles` together cleanly. |
 
 The first three checks (`monitor-identity`, `layout-geometry`, `roles`) evaluate the real modules
