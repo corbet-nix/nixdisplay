@@ -19,7 +19,6 @@ let
     evalHomeWith
     evalHomeThrows
     firedMessages
-    matching
     countMatching
     report
     ;
@@ -343,9 +342,17 @@ let
     "a rate-less mode stays rate-less" = lib.hasInfix "mode 2560x1440 " (textOf renderedCfg);
 
     # Counter-clockwise transforms pass through verbatim — kanshi does no interpretation, so
-    # 90 must never be inverted to 270 or vice versa.
-    "a 90 transform passes through verbatim" = lib.hasInfix "transform 90" (textOf renderedCfg);
-    "a 270 transform passes through verbatim" = lib.hasInfix "transform 270" (textOf renderedCfg);
+    # 90 must never be inverted to 270 or vice versa. Each assertion is anchored to its own
+    # profile block: both profiles render on DP-1, so searching the combined text for the bare
+    # tokens would still pass if the two values were swapped.
+    "a 90 transform passes through verbatim" =
+      lib.hasInfix "profile turned {\n\toutput \"DP-1\" enable mode 1920x1080@60Hz position 0,0 transform 90" (
+        textOf renderedCfg
+      );
+    "a 270 transform passes through verbatim" =
+      lib.hasInfix "profile turned271 {\n\toutput \"DP-1\" enable mode 1920x1080@60Hz position 0,0 transform 270" (
+        textOf renderedCfg
+      );
 
     # A disabled output stands alone: `disable` and nothing else on its line, even though the
     # layout entry carried a mode, a position and a scale.
@@ -384,13 +391,14 @@ let
     "tolerateUnknownOutputs off omits the absorb line" =
       !lib.hasInfix "...output *" (textOf renderedCfg);
 
-    # `tolerateUnknownOutputs = true` appends it inside every rendered profile — two profiles,
-    # so the token must appear at least twice.
+    # `tolerateUnknownOutputs = true` appends it inside every rendered profile — two profiles
+    # in this fixture, so the token must appear exactly twice, once per profile, and each
+    # occurrence must be the tab-indented absorb line.
     "tolerateUnknownOutputs on appends the absorb line to every profile" =
       let
         lines = lib.filter (l: lib.hasInfix "...output *" l) (lib.splitString "\n" (textOf tolerantCfg));
       in
-      lib.length lines >= 2;
+      lib.length lines == 2 && lib.all (l: lib.hasPrefix "\t...output *" l) lines;
 
     # The composed fixture itself must be clean: monitors.nix and layouts.nix assertions silent,
     # so the text above was rendered from a valid layout.

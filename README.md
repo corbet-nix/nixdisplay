@@ -229,10 +229,11 @@ The flake defines four evaluation checks for every declared system (`x86_64-linu
 | `checks.<system>.dynamic-outputs` | The kanshi module: silent when disabled, the empty-profiles and aliased-monitor assertions, the rendered `kanshi/config` text (identity criteria, `Hz` normalisation, comma position, scale, verbatim transform, standalone `disable` lines, profile order, the `...output *` absorb line), the `systemd.user.services.kanshi` wiring, and fail-closed throws for an undeclared layout name or monitor slug. |
 | `checks.<system>.roles` | The roles table: `kioskOutputs` defaults to `[ ]` with no fired assertions or warnings, explicit connector names are preserved verbatim, non-string entries are rejected by the option type, and the `nixosModules.default` / `systemManagerModules.default` bundles compose `monitors`, `layouts` and `roles` together cleanly. |
 
-The first two checks evaluate the real modules through `lib.evalModules` with a two-option host
-stub (`assertions`, `warnings`) defined in `checks/support.nix`; `dynamic-outputs` uses the same
-file's `homeStub` (assertions, warnings, `xdg.configFile` and `systemd.user.services`) to evaluate
-`home/kanshi.nix` together with the monitors and layouts modules. Each check is a derivation: it
+The first three checks (`monitor-identity`, `layout-geometry`, `roles`) evaluate the real modules
+through `lib.evalModules` with a two-option host stub (`assertions`, `warnings`) defined in
+`checks/support.nix`; `dynamic-outputs` uses the same file's `homeStub` (assertions, warnings,
+`xdg.configFile` and `systemd.user.services`) to evaluate `home/kanshi.nix` together with the
+monitors and layouts modules. Each check is a derivation: it
 evaluates to `pkgs.emptyFile` when every case passes and throws with the failed case names
 otherwise. A failed check therefore produces no store path.
 
