@@ -176,7 +176,7 @@ writer wins.
 
 ```nix
 {
-  inputs.nixdisplay.url = "github:corbet-nix/nixdisplay-corbet-ch";
+  inputs.nixdisplay.url = "github:corbet-nix/nixdisplay";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = { self, nixpkgs, nixdisplay, ... }: {
@@ -266,9 +266,9 @@ above, with the four evaluation checks. There are no compatibility aliases for t
 `nixdesktop.{monitors,layouts,dynamicOutputs}` namespace; a consumer migrating from the copy in
 `nixdesktop` renames every reference to `nixdisplay.*`.
 
-[nixdesktop]: https://github.com/corbet-nix/nixdesktop-corbet-ch
-[nixscroll]: https://github.com/corbet-nix/nixscroll-corbet-ch
-[nixniri]: https://github.com/corbet-nix/nixciri-corbet-ch
+[nixdesktop]: https://github.com/corbet-nix/nixdesktop
+[nixscroll]: https://github.com/corbet-nix/nixscroll
+[nixniri]: https://github.com/corbet-nix/nixciri
 
 ## Licence
 
